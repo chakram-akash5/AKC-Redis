@@ -75,25 +75,44 @@ std::string cmd_llen(const std:: vector<std::string>&args){
 
 }
 
-std::string cmd_lpop(const std:: vector<std::string>&args){
-  if(args.size()>2){
+std::string cmd_lpop(const std::vector<std::string>& args) {
+  if (args.size() > 3) {
     return "-ERR wrong number of arguments for 'lpop' command\r\n";
   }
-  std::lock_guard<std::mutex> lock(store_mutex);
 
+  std::lock_guard<std::mutex> lock(store_mutex);
   auto it = lists.find(args[1]);
 
-  if (it == lists.end() || it->second.empty()) return "$-1\r\n";
-
+  
+  if (args.size() == 2) {
+    if (it == lists.end() || it->second.empty()) return "$-1\r\n";
     std::string val = it->second.front();
-    it-> second.pop_front();
-
- 
+    it->second.pop_front();
     return "$" + std::to_string(val.size()) + "\r\n" + val + "\r\n";
-}
+  }
 
-   
-    
+  long long count;
+  try {
+    count = std::stoll(args[2]);
+  } catch (...) {
+    return "-ERR value is not an integer or out of range\r\n";
+  }
+  if (count < 0) {
+    return "-ERR value is out of range, must be positive\r\n";
+  }
+
+  if (it == lists.end() || it->second.empty()) return "*0\r\n";
+
+  long long n = std::min(count, (long long)it->second.size());
+  std::string resp = "*" + std::to_string(n) + "\r\n";
+
+  for (long long i = 0; i < n; i++) {
+    std::string val = it->second.front();  
+    it->second.pop_front();                 
+    resp += "$" + std::to_string(val.size()) + "\r\n" + val + "\r\n";  
+  }
+  return resp;
+}
 
 
 std::string cmd_lrange(const std::vector<std::string>& args) {
